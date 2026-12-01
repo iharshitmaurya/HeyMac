@@ -61,3 +61,7 @@ Security is not an afterthought; it is the foundation of Hey Mac. This applicati
 *   **Zero Photo Storage:** Hey Mac does not save images of your face. It generates a mathematical, numeric embedding of your facial structure, stored encrypted on this Mac, with its encryption key protected by **macOS Keychain**.
 *   **Anti-Spoofing:** A built-in liveness check helps reject photos and screens held up to the camera. Hey Mac uses your Mac's regular camera, not a depth sensor like Face ID on iPhone, so keep a strong password.
 *   **Quit Protection:** If Hey Mac is securing an app, quitting the app requires biometric authentication. A background launch agent can restart Hey Mac after unexpected termination.
+
+## Star History
+
+[![Star History Chart](https://api.star-history.com/svg?repos=iharshitmaurya/HeyMac&type=Date)](https://star-history.com/#iharshitmaurya/HeyMac&Date)
