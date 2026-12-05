@@ -1,0 +1,24 @@
+name: VirusTotal release scan
+
+'on':
+  release:
+    types: [published]
+
+permissions: {}
+
+jobs:
+  scan:
+    name: Scan release DMGs
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Scan DMG assets with VirusTotal
+        uses: crazy-max/ghaction-virustotal@936d8c5c00afe97d3d9a1af26d017cfdf26800a2 # v5.0.0
+        with:
+          vt_api_key: ${{ secrets.VIRUSTOTAL_API_KEY }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          update_release_body: true
+          request_rate: 4
+          files: |
+            \.dmg$
