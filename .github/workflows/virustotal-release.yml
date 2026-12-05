@@ -3,12 +3,14 @@ name: VirusTotal release scan
 'on':
   release:
     types: [published]
+  workflow_dispatch:
 
 permissions: {}
 
 jobs:
   scan:
     name: Scan release DMGs
+    if: github.event_name == 'release'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -22,3 +24,28 @@ jobs:
           request_rate: 4
           files: |
             \.dmg$
+
+  scan-latest:
+    name: Scan latest published DMG
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Download the latest published DMG
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download --repo "$GITHUB_REPOSITORY" --pattern 'HeyMac.dmg'
+
+      - name: Submit DMG to VirusTotal
+        id: virustotal
+        uses: crazy-max/ghaction-virustotal@936d8c5c00afe97d3d9a1af26d017cfdf26800a2 # v5.0.0
+        with:
+          vt_api_key: ${{ secrets.VIRUSTOTAL_API_KEY }}
+          request_rate: 4
+          files: ./HeyMac.dmg
+
+      - name: Link to VirusTotal analysis
+        env:
+          ANALYSIS: ${{ steps.virustotal.outputs.analysis }}
+        run: printf '[VirusTotal analysis for HeyMac.dmg](%s)\n' "${ANALYSIS#*=}" >> "$GITHUB_STEP_SUMMARY"
