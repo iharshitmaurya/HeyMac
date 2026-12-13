@@ -14,6 +14,12 @@ for path in \
     Contents/Resources/en.lproj/Localizable.strings \
     Contents/Resources/en.lproj/Localizable.stringsdict \
     Contents/Resources/en.lproj/InfoPlist.strings \
+    Contents/Resources/ru.lproj/Localizable.strings \
+    Contents/Resources/ru.lproj/Localizable.stringsdict \
+    Contents/Resources/ru.lproj/InfoPlist.strings \
+    Contents/Resources/zh-Hans.lproj/Localizable.strings \
+    Contents/Resources/zh-Hans.lproj/Localizable.stringsdict \
+    Contents/Resources/zh-Hans.lproj/InfoPlist.strings \
     Contents/Resources/Animations/unlockstatic.png \
     Contents/Resources/Animations/unlockanimation.mp4 \
     Contents/Resources/Animations/unsuccessfulunlockanimation.mp4 \

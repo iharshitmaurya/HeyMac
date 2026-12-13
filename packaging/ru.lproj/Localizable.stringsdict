@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>App Lock protected apps</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Под защитой %d приложение</string>
+			<key>few</key>
+			<string>Под защитой %d приложения</string>
+			<key>many</key>
+			<string>Под защитой %d приложений</string>
+			<key>other</key>
+			<string>Под защитой %d приложений</string>
+		</dict>
+	</dict>
+	<key>App Lock ready summary</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Защищено %d приложение.</string>
+			<key>few</key>
+			<string>Защищено %d приложения.</string>
+			<key>many</key>
+			<string>Защищено %d приложений.</string>
+			<key>other</key>
+			<string>Защищено %d приложений.</string>
+		</dict>
+	</dict>
+	<key>Setup enrollment complete</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Готово! Получен %d образец.</string>
+			<key>few</key>
+			<string>Готово! Получено %d образца.</string>
+			<key>many</key>
+			<string>Готово! Получено %d образцов.</string>
+			<key>other</key>
+			<string>Готово! Получено %d образцов.</string>
+		</dict>
+	</dict>
+	<key>Setup enrollment sample progress</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Образец %1$d из %2$d. Медленно поворачивайте голову.</string>
+			<key>few</key>
+			<string>Образец %1$d из %2$d. Медленно поворачивайте голову.</string>
+			<key>many</key>
+			<string>Образец %1$d из %2$d. Медленно поворачивайте голову.</string>
+			<key>other</key>
+			<string>Образец %1$d из %2$d. Медленно поворачивайте голову.</string>
+		</dict>
+	</dict>
+	<key>Setup enrollment samples instruction</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>При ровном освещении мы сделаем %d снимок.</string>
+			<key>few</key>
+			<string>При ровном освещении мы сделаем %d снимка.</string>
+			<key>many</key>
+			<string>При ровном освещении мы сделаем %d снимков.</string>
+			<key>other</key>
+			<string>При ровном освещении мы сделаем %d снимков.</string>
+		</dict>
+	</dict>
+	<key>Setup App Lock selected apps</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Выбрано %d приложение</string>
+			<key>few</key>
+			<string>Выбрано %d приложения</string>
+			<key>many</key>
+			<string>Выбрано %d приложений</string>
+			<key>other</key>
+			<string>Выбрано %d приложений</string>
+		</dict>
+	</dict>
+</dict>
+</plist>

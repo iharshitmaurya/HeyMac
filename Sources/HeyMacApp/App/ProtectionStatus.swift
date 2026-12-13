@@ -47,7 +47,7 @@ extension AppModel {
         if lockScreenEnabled && lockStatus.tone == .warn { return lockStatus }
         if appLockEnabled && appStatus.tone == .warn { return appStatus }
         if paused || busy { return faceStatus }
-        return .init(title: "Hey Mac is ready.", detail: [lockScreenEnabled ? "Lock Screen face unlock is ready." : nil, appLockEnabled ? L10n.plural("App Lock ready summary", count: appLockApps.count) : nil].compactMap { $0 }.joined(separator: " "), label: "Ready", tone: .good)
+        return .init(title: "Hey Mac is ready.", detail: [lockScreenEnabled ? L10n.text("Lock Screen face unlock is ready.") : nil, appLockEnabled ? L10n.plural("App Lock ready summary", count: appLockApps.count) : nil].compactMap { $0 }.joined(separator: " "), label: "Ready", tone: .good)
     }
 
     func perform(_ action: ProtectionStatus.Action) {

@@ -111,7 +111,7 @@ struct SetupWizardView: View {
                 }
             }
             .accessibilityHidden(true)
-            Text(L10n.format("Step %ld of %ld · %@", index + 1, stepCount, flow.title))
+            Text(L10n.format("Step %ld of %ld · %@", index + 1, stepCount, L10n.text(flow.title)))
                 .font(.system(size: 11)).foregroundStyle(WZ.text2).lineLimit(1)
         }
         .padding(.horizontal, 48)
@@ -119,7 +119,7 @@ struct SetupWizardView: View {
         .padding(.bottom, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(L10n.format("Step %ld of %ld: %@", index + 1, stepCount, flow.title))
+        .accessibilityLabel(L10n.format("Step %ld of %ld: %@", index + 1, stepCount, L10n.text(flow.title)))
     }
 
     /// Back on the left; secondary and primary actions on the right. The primary never moves.

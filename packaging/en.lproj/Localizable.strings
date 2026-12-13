@@ -44,8 +44,6 @@
 "App Lock is active." = "App Lock is active.";
 "App Lock is off." = "App Lock is off.";
 "App Lock is on, but no apps are selected." = "App Lock is on, but no apps are selected.";
-"App Lock protected apps" = "App Lock protected apps";
-"App Lock ready summary" = "App Lock ready summary";
 "App windows" = "App windows";
 "Applies to Lock Screen and App Lock." = "Applies to Lock Screen and App Lock.";
 "Authentication was cancelled" = "Authentication was cancelled";
@@ -259,10 +257,6 @@
 "Set Up Face Recognition…" = "Set Up Face Recognition…";
 "Set Up Hey Mac" = "Set Up Hey Mac";
 "Set Up Your Face Again" = "Set Up Your Face Again";
-"Setup App Lock selected apps" = "Setup App Lock selected apps";
-"Setup enrollment complete" = "Setup enrollment complete";
-"Setup enrollment sample progress" = "Setup enrollment sample progress";
-"Setup enrollment samples instruction" = "Setup enrollment samples instruction";
 "Setup in progress" = "Setup in progress";
 "Setup incomplete" = "Setup incomplete";
 "shield" = "shield";
@@ -348,3 +342,21 @@
 "Your updated face setup is saved. Your protection settings stay as you chose them." = "Your updated face setup is saved. Your protection settings stay as you chose them.";
 "You’ve added all available apps." = "You’ve added all available apps.";
 "“When switching to another app” relocks the app. Timed options show when their timer starts." = "“When switching to another app” relocks the app. Timed options show when their timer starts.";
+
+"Overview" = "Overview";
+"General" = "General";
+"Activity" = "Activity";
+"Appearance" = "Appearance";
+"Minimal" = "Minimal";
+"Original" = "Original";
+"Recognized." = "Recognized.";
+"Recognizing…" = "Recognizing…";
+"Re-enroll" = "Re-enroll";
+"Tested" = "Tested";
+"Settings…" = "Settings…";
+"Continue" = "Continue";
+"Enrolling…" = "Enrolling…";
+"Checking…" = "Checking…";
+"Select" = "Select";
+"Deselect" = "Deselect";
+"App" = "App";
