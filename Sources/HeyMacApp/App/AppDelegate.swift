@@ -7,8 +7,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var quitPromptActive = false
 
     func applicationWillTerminate(_ notification: Notification) {
-        // App Lock was turned off: drop the relaunch agent now that we're exiting anyway.
-        if !AppLockController.shared.store.enabled { AppLockAgent.unregister() }
+        if AppLockAgent.shouldUnregisterOnQuit(appLockEnabled: AppLockController.shared.store.enabled,
+                                               arguments: CommandLine.arguments) {
+            AppLockAgent.unregister()
+        }
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {

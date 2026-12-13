@@ -23,6 +23,13 @@ enum AppLockAgent {
         do { try service.register() } catch { AppLog.shared.write("App Lock agent register failed: \(error)") }
     }
 
+    // Only the agent's own successful exit stops launchd retries. If the
+    // login item won, cancel the retrying job before releasing the lock.
+    // AppModel registers it again on the next launch with App Lock enabled.
+    static func shouldUnregisterOnQuit(appLockEnabled: Bool, arguments: [String]) -> Bool {
+        !appLockEnabled || !arguments.contains("--app-lock-agent")
+    }
+
     static func unregister() {
         guard service.status == .enabled || service.status == .requiresApproval else { return }
         do { try service.unregister() } catch { AppLog.shared.write("App Lock agent unregister failed: \(error)") }

@@ -5,6 +5,7 @@ import HeyMacEngine
 @main
 struct HeyMacApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    private static var instanceLock: InstanceLock?
     private let model: AppModel
 
     init() {
@@ -29,14 +30,15 @@ struct HeyMacApp: App {
             AppLockAgent.unregister()
             exit(0)
         }
-        // The launch agent and the login item can both start us; only one copy may run, and the
-        // lowest pid keeps running so two simultaneous starts can never both yield. A duplicate
-        // exits NON-zero: launchd only restarts a KeepAlive/SuccessfulExit=false job on failure, so
-        // the agent job keeps retrying (every ~10 s) and, if the real instance is later killed,
-        // the next retry becomes the running instance and relocks everything.
-        let me = ProcessInfo.processInfo.processIdentifier
-        if let id = Bundle.main.bundleIdentifier,
-           NSRunningApplication.runningApplications(withBundleIdentifier: id).contains(where: { $0.processIdentifier < me }) {
+        // Launch Services can report an empty process list to both login launches.
+        // Hold the lock through termination, before starting any shared services.
+        do {
+            Self.instanceLock = try InstanceLock(directory: HeyMacRuntime.defaultSupportDirectory)
+            // Keep launchd retrying while a login item owns the lock, so it can
+            // take over after a crash. A normal quit cancels that retry job.
+            guard Self.instanceLock != nil else { exit(1) }
+        } catch {
+            AppLog.shared.write("Cannot acquire Hey Mac instance lock: \(error)")
             exit(1)
         }
         model = AppModel.shared
