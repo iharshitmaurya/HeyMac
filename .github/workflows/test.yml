@@ -1,0 +1,28 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test on ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Apple Silicon, os: macos-26, arch: arm64 }
+          - { name: Intel, os: macos-26-intel, arch: x86_64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Confirm the runner's chip
+        run: test "$(uname -m)" = "${{ matrix.arch }}"
+      - name: Run tests
+        run: swift test
+      - name: Build the universal app and run its self-check
+        run: scripts/build-app.sh 0.0.0

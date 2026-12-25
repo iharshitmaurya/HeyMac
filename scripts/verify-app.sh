@@ -30,6 +30,9 @@ do
     [ -e "$APP/$path" ] || fail "missing $path"
 done
 
+for arch in arm64 x86_64; do
+    lipo "$APP/Contents/MacOS/HeyMac" -verify_arch "$arch" || fail "executable has no $arch version"
+done
 codesign --verify --deep --strict "$APP" || fail "signature does not verify"
 [ "$(/usr/libexec/PlistBuddy -c 'Print :LSUIElement' "$APP/Contents/Info.plist")" = "true" ] || fail "LSUIElement is not set (the app would show a Dock icon)"
 /usr/libexec/PlistBuddy -c 'Print :NSCameraUsageDescription' "$APP/Contents/Info.plist" >/dev/null || fail "no camera usage description"

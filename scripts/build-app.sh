@@ -11,9 +11,10 @@ DIST="$REPO_ROOT/dist"
 APP="$DIST/HeyMac.app"
 source "$SCRIPT_DIR/lib-signing.sh"
 
-echo "Building executables (release)..."
-(cd "$REPO_ROOT" && swift build -c release --product HeyMac)
-BIN="$(cd "$REPO_ROOT" && swift build -c release --show-bin-path)"
+echo "Building universal executable (release)..."
+ARCHS=(--arch arm64 --arch x86_64)
+(cd "$REPO_ROOT" && swift build -c release "${ARCHS[@]}" --product HeyMac)
+BIN="$(cd "$REPO_ROOT" && swift build -c release "${ARCHS[@]}" --show-bin-path)"
 
 echo "Assembling $APP..."
 mkdir -p "$DIST" && touch "$DIST/.metadata_never_index"  # keeps Spotlight from listing this build copy as an installed app

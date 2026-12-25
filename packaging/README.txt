@@ -1,4 +1,4 @@
-Hey Mac — unlock your Mac's lock screen and lock apps with your face, on Apple Silicon Macs.
+Hey Mac — unlock your Mac's lock screen and lock apps with your face, on Apple Silicon and Intel Macs.
 
 INSTALL
 1. Drag Hey Mac into the Applications folder.

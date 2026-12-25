@@ -45,7 +45,7 @@ public final class AntiSpoofClassifier: LivenessChecking {
         }
         do {
             let compiledURL = try MLModel.compileModel(at: url)
-            self.model = try MLModel(contentsOf: compiledURL)
+            self.model = try MLModel(contentsOf: compiledURL, configuration: ModelResources.configuration)
         } catch {
             throw AntiSpoofError.modelLoadFailed
         }

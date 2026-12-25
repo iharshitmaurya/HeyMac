@@ -1,8 +1,19 @@
 import CoreGraphics
+import CoreML
 import Foundation
 import ImageIO
 
 enum ModelResources {
+    /// Intel runs on the CPU only: its GPUs are untested here, and wrong output would weaken
+    /// face matching. Apple Silicon keeps Core ML's default compute units.
+    static var configuration: MLModelConfiguration {
+        let configuration = MLModelConfiguration()
+        #if arch(x86_64)
+        configuration.computeUnits = .cpuOnly
+        #endif
+        return configuration
+    }
+
     static let bundleName = "HeyMac_HeyMacCore.bundle"
 
     static func url(named name: String) -> URL? {

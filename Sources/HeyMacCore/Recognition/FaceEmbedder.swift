@@ -26,7 +26,7 @@ public final class FaceEmbedder: FaceEmbedding_Provider {
         }
         do {
             let compiledURL = try MLModel.compileModel(at: url)
-            self.model = try MLModel(contentsOf: compiledURL)
+            self.model = try MLModel(contentsOf: compiledURL, configuration: ModelResources.configuration)
         } catch {
             throw FaceEmbedderError.modelLoadFailed
         }
