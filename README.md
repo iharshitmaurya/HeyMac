@@ -14,7 +14,7 @@ Unlock your screen and protect individual apps with face recognition that runs o
 
 <p align="center"><a href="https://github.com/iharshitmaurya/HeyMac/releases/latest/download/HeyMac.dmg"><img src="https://img.shields.io/badge/Download_Hey_Mac-0071E3?style=for-the-badge&amp;logo=apple&amp;logoColor=white" alt="Download Hey Mac for macOS" height="28"></a> <a href="https://github.com/iharshitmaurya/HeyMac"><img src="https://img.shields.io/github/stars/iharshitmaurya/HeyMac?style=for-the-badge&amp;label=%E2%98%85%20Stars&amp;color=FFCC4D&amp;labelColor=24292f" alt="GitHub stars" height="28"></a> <img src="https://komarev.com/ghpvc/?username=iharshitmaurya&amp;repo=HeyMac&amp;label=Views&amp;color=0071E3&amp;style=for-the-badge" alt="Views" height="28"></p>
 
-Apple Silicon · macOS 14 or later · [Install with Homebrew](#homebrew) · [Release notes](https://github.com/iharshitmaurya/HeyMac/releases/latest)
+Apple Silicon and Intel (beta) · macOS 14 or later · [Install with Homebrew](#homebrew) · [Release notes](https://github.com/iharshitmaurya/HeyMac/releases/latest)
 
 </div>
 
