@@ -23,7 +23,7 @@ final class NotchOverlayController {
     private(set) var media: ScanMedia = .idle
     private(set) var geometry = NotchGeometry.current
     private(set) var isExpanded = false
-    /// Pill only: parked on screen vs. slid off the top edge. The notch is always positioned.
+    /// Pill only: parked on screen vs. slid off the top edge. A notch or Dynamic Island is always positioned.
     private(set) var isPositioned = false
     private(set) var isPulseDimmed = false
     /// Minimal style: the lock glyph flips open on success. Held open through the collapse.
@@ -165,13 +165,13 @@ final class NotchOverlayController {
     private func ensureOpen(onLockScreen: Bool, style: UnlockAnimationStyle? = nil) {
         transitionTask?.cancel()
         // Re-measured on every open: right after wake AppKit may not have laid out the
-        // menu bar yet, so a stale reading would mis-size the notch.
+        // menu bar yet, so a stale reading would mis-size the cutout.
         geometry = NotchGeometry.current
         let fresh = phase == .closed
         if fresh {
             activeStyle = style ?? .saved
             isExpanded = false
-            isPositioned = geometry.style == .notch
+            isPositioned = geometry.style != .pill
         }
         place(onLockScreen: onLockScreen)
         if fresh { window.contentView?.layoutSubtreeIfNeeded(); window.displayIfNeeded() }
@@ -248,7 +248,8 @@ final class NotchOverlayController {
     private func reposition() {
         guard let screen = NotchGeometry.preferredScreen else { return }
         let size = window.frame.size
-        window.setFrameOrigin(NSPoint(x: screen.frame.midX - size.width / 2, y: screen.frame.maxY - size.height))
+        window.setFrameOrigin(NSPoint(x: screen.frame.midX + geometry.centerOffset - size.width / 2,
+                                      y: screen.frame.maxY - size.height))
     }
 
     /// Fixed size, created once and never resized — all growth is SwiftUI inside it.

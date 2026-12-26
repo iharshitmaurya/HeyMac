@@ -1,6 +1,6 @@
 //  The island's outline: a rounded body with two concave "ears" at the top that
 //  blend it into the menu bar. `style` picks a plain capsule-like shape instead for
-//  Macs without a notch.
+//  Dynamic Islands and Macs without a cutout.
 //
 //  Only the two radii animate; `style` is fixed for a given screen.
 
