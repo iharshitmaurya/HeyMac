@@ -54,6 +54,12 @@ func realPipelineLivenessMatchesUpstreamLabels(name: String, expectedLive: Bool)
     #expect(result.isLive == expectedLive, "\(name): live probability \(result.confidence)")
 }
 
+@Test func presenceDetectionTellsAFaceFromAnEmptyFrame() throws {
+    let detector = VisionFaceDetector()
+    #expect(try detector.containsFace(in: fixtureImage("image_T1")))
+    #expect(try !detector.containsFace(in: makeSolidColorImage(width: 640, height: 360, gray: 0.5)))
+}
+
 @Test func alignedEmbeddingIsStableWhenFaceMovesInFrame() throws {
     let image = try fixtureImage("image_T1")
     // Same photo shrunk to 70% and placed off-center on a larger canvas: position and

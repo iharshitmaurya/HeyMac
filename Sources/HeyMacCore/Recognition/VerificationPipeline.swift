@@ -95,6 +95,11 @@ public final class VerificationPipeline {
         )
     }
 
+    /// Detection only, with no liveness or identity check.
+    public func containsFace(in image: CGImage) throws -> Bool {
+        try detector.containsFace(in: image)
+    }
+
     public func verify(image: CGImage) throws -> Bool {
         try evaluate(image: image, against: loadEnrolledCentroid()).accepted
     }

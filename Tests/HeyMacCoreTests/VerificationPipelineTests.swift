@@ -14,6 +14,10 @@ final class FakeDetector: FaceDetecting {
         if let error = shouldThrow { throw error }
         return fakeFace
     }
+    func containsFace(in image: CGImage) throws -> Bool {
+        if let error = shouldThrow { throw error }
+        return true
+    }
 }
 
 final class FakeEmbedder: FaceEmbedding_Provider {

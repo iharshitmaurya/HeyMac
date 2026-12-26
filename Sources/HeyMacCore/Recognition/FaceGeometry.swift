@@ -18,6 +18,9 @@ public struct DetectedFace: Equatable, Sendable {
 
 public protocol FaceDetecting {
     func detectLargestFace(in image: CGImage) throws -> DetectedFace
+    /// Whether any face is visible. Throws if detection itself failed, which must not be
+    /// mistaken for an empty frame.
+    func containsFace(in image: CGImage) throws -> Bool
 }
 
 /// An 8-bit RGBA pixel buffer, top row first. Every model input is resampled from this,
@@ -190,6 +193,14 @@ public enum FaceGeometry {
 /// box (for the anti-spoof crop) and the five alignment landmarks (for ArcFace).
 public struct VisionFaceDetector: FaceDetecting {
     public init() {}
+
+    /// Box only: a turned or half-covered face without usable landmarks is still a face.
+    public func containsFace(in image: CGImage) throws -> Bool {
+        let request = VNDetectFaceRectanglesRequest()
+        try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
+        guard let faces = request.results else { throw FaceEmbedderError.inferenceFailed }
+        return !faces.isEmpty
+    }
 
     public func detectLargestFace(in image: CGImage) throws -> DetectedFace {
         let request = VNDetectFaceLandmarksRequest()

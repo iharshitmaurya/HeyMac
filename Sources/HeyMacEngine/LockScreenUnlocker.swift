@@ -7,17 +7,21 @@ import HeyMacCore
 public struct LockScreenEnvironment {
     public var isLocked: () -> Bool?
     public var displayIsAwake: () -> Bool
+    /// Total time the system has spent asleep since boot.
+    public var systemSleepTime: () -> TimeInterval
     public var accessibilityTrusted: () -> Bool
     public var loadPassword: () throws -> String
     public var wakeDisplay: () -> Void
     public var sleep: (TimeInterval) -> Void
 
     public init(
-        isLocked: @escaping () -> Bool?, displayIsAwake: @escaping () -> Bool, accessibilityTrusted: @escaping () -> Bool,
+        isLocked: @escaping () -> Bool?, displayIsAwake: @escaping () -> Bool,
+        systemSleepTime: @escaping () -> TimeInterval, accessibilityTrusted: @escaping () -> Bool,
         loadPassword: @escaping () throws -> String, wakeDisplay: @escaping () -> Void, sleep: @escaping (TimeInterval) -> Void
     ) {
         self.isLocked = isLocked
         self.displayIsAwake = displayIsAwake
+        self.systemSleepTime = systemSleepTime
         self.accessibilityTrusted = accessibilityTrusted
         self.loadPassword = loadPassword
         self.wakeDisplay = wakeDisplay
@@ -28,6 +32,11 @@ public struct LockScreenEnvironment {
         LockScreenEnvironment(
             isLocked: { isScreenLocked() },
             displayIsAwake: { CGDisplayIsAsleep(CGMainDisplayID()) == 0 },
+            systemSleepTime: {
+                // The first clock keeps counting during sleep, the second doesn't.
+                let total = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW), awake = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
+                return (TimeInterval(total) - TimeInterval(awake)) / 1_000_000_000
+            },
             accessibilityTrusted: { AXIsProcessTrusted() },
             loadPassword: {
                 guard let text = String(data: try store.load(StoredItems.loginPassword), encoding: .utf8) else {
@@ -51,6 +60,8 @@ public enum LockScreenTick: Equatable {
     case alreadyAttempted
     case blocked(String)
     case displayAsleep
+    case waitingForDeparture
+    case waitingForReturn
     case noMatch
     case typingFailed(String)
     case unlocked
@@ -58,7 +69,9 @@ public enum LockScreenTick: Equatable {
     case retriesExhausted
 }
 
-/// While the screen is locked and the display is on, looks for the enrolled face and
+/// Locking the Mac doesn't mean the user has stopped looking at it, so each lock episode
+/// starts unarmed: nothing is typed until the face in front of the camera has gone, or the
+/// display or system has slept. Once armed, while the display is on, looks for the enrolled face and
 /// types the stored password — at most once per lock episode. If the screen is still
 /// locked afterwards the password is treated as wrong and auto-typing stops until the
 /// user saves it again, so a stale password can't lock the account out.
@@ -71,6 +84,29 @@ public final class LockScreenUnlocker: @unchecked Sendable {
     static let scanWindow: TimeInterval = 6
     static let maxScansPerEpisode = 2
 
+    /// The camera stays on this long after a lock, so leaving arms promptly...
+    static let steadyWatchWindow: TimeInterval = 30
+    /// ...then only takes brief looks: long enough to confirm an absence, cut short by a face.
+    static let departureLookWindow: TimeInterval = 2.5
+    static let departureLookPause: TimeInterval = 3
+    /// Looks for a returning face. Pause + poll + camera start and warmup stay under 2 s.
+    static let returnLookWindow: TimeInterval = 0.5
+    static let returnLookPause: TimeInterval = 0.75
+    static let returnFrames = 2
+    /// Below this, a change in slept time is clock jitter.
+    static let sleepTolerance: TimeInterval = 1
+    /// The lock can become visible a moment after wake. One seen within this many polls
+    /// (about 5 s) of a sleep belongs to that sleep, not to a user at the keyboard.
+    static let wakeGraceTicks = 20
+
+    private enum Arming {
+        case waitingForDeparture
+        /// Armed by an empty chair with the display on: scanning waits for a face.
+        case waitingForReturn
+        /// Armed by sleep: waking is a deliberate return, so scan right away.
+        case ready
+    }
+
     private let matcher: FaceMatching
     private let typist: PasswordTyping
     private let settings: EngineSettings
@@ -82,6 +118,11 @@ public final class LockScreenUnlocker: @unchecked Sendable {
     private var attemptedThisEpisode = false
     private var scansThisEpisode = 0
     private var lastReportedProblem: String?
+    private var arming = Arming.waitingForDeparture
+    private var steadyWatchDone = false
+    private var lastAnnounced: EngineEvent?
+    private var lastSystemSleepTime: TimeInterval?
+    private var unlockedTicksSinceSleep = LockScreenUnlocker.wakeGraceTicks
 
     public init(
         matcher: FaceMatching, typist: PasswordTyping, settings: EngineSettings,
@@ -119,24 +160,42 @@ public final class LockScreenUnlocker: @unchecked Sendable {
 
     @discardableResult
     func tick() -> LockScreenTick {
+        let displayAwake = environment.displayIsAwake()
+        let slept = noteSystemSleep() || !displayAwake
         guard environment.isLocked() == true else {
             stateLock.withLock {
                 attemptedThisEpisode = false
                 scansThisEpisode = 0
                 lastReportedProblem = nil
+                steadyWatchDone = false
+                lastAnnounced = nil
+                unlockedTicksSinceSleep = slept ? 0 : min(unlockedTicksSinceSleep + 1, Self.wakeGraceTicks)
+                arming = unlockedTicksSinceSleep < Self.wakeGraceTicks ? .ready : .waitingForDeparture
             }
             return .notLocked
         }
-        if stateLock.withLock({ attemptedThisEpisode }) { return .alreadyAttempted }
-        if stateLock.withLock({ scansThisEpisode }) >= Self.maxScansPerEpisode {
-            if !environment.displayIsAwake() { stateLock.withLock { scansThisEpisode = 0 } }
-            return .retriesExhausted
+        stateLock.withLock {
+            unlockedTicksSinceSleep = Self.wakeGraceTicks
+            if slept {
+                arming = .ready
+                scansThisEpisode = 0
+            }
         }
+        if stateLock.withLock({ attemptedThisEpisode }) { return .alreadyAttempted }
+        if stateLock.withLock({ scansThisEpisode }) >= Self.maxScansPerEpisode { return .retriesExhausted }
         if case .refuse(let reason) = VerificationGate.lockScreen(settings, accessibilityTrusted: environment.accessibilityTrusted()) {
             // Paused / turned off are the user's choice, not problems worth reporting.
             return reason == VerificationGate.accessibilityMissing ? report(reason) : .blocked(reason)
         }
-        guard environment.displayIsAwake() else { return .displayAsleep }
+        let arming = stateLock.withLock { self.arming }
+        announce(arming == .waitingForDeparture ? .lockScreenWaitingForDeparture : .lockScreenArmed)
+        guard displayAwake else { return .displayAsleep }
+
+        switch arming {
+        case .waitingForDeparture: return watchForDeparture()
+        case .waitingForReturn: if let notYet = watchForReturn() { return notYet }
+        case .ready: break
+        }
 
         let password: String
         do {
@@ -160,10 +219,10 @@ public final class LockScreenUnlocker: @unchecked Sendable {
                 onEvent(.lockScreenScanEnded)
             } else if outcome.mismatched {
                 onEvent(.lockScreenNoMatch(details: outcome.debugSummary))
-                waitOutAnimation(Self.noMatchCooldown)
+                waitOut(Self.noMatchCooldown)
             } else {
                 onEvent(.lockScreenNoFace(details: outcome.debugSummary))
-                waitOutAnimation(Self.noFaceCooldown)
+                waitOut(Self.noFaceCooldown)
             }
             return .noMatch
         }
@@ -196,16 +255,87 @@ public final class LockScreenUnlocker: @unchecked Sendable {
         return .passwordRejected
     }
 
+    /// Whether the system has slept since the previous tick. The polling thread is itself
+    /// suspended by a closed lid, so it may never see the display asleep.
+    private func noteSystemSleep() -> Bool {
+        let total = environment.systemSleepTime()
+        return stateLock.withLock {
+            defer { lastSystemSleepTime = total }
+            return lastSystemSleepTime.map { total - $0 > Self.sleepTolerance } ?? false
+        }
+    }
+
+    private func watchForDeparture() -> LockScreenTick {
+        let steady = !stateLock.withLock { steadyWatchDone }
+        var tracker = AbsenceTracker()
+        var gone = false
+        let failure = matcher.watch(
+            duration: steady ? Self.steadyWatchWindow : Self.departureLookWindow,
+            keepGoing: { self.shouldKeepWatching },
+            onFrame: { sighting, time in
+                gone = tracker.observe(sighting, at: time)
+                return !gone && (steady || sighting != .face)
+            }
+        )
+        if gone, shouldKeepWatching {
+            stateLock.withLock { arming = .waitingForReturn }
+            announce(.lockScreenArmed)
+            return .waitingForReturn
+        }
+        if let failure { return reportWatchFailure(failure) }
+        if shouldKeepWatching {
+            stateLock.withLock { steadyWatchDone = true }
+            waitOut(Self.departureLookPause)
+        }
+        return .waitingForDeparture
+    }
+
+    /// Nil once a face is in view and a scan is worth spending on it.
+    private func watchForReturn() -> LockScreenTick? {
+        var faceFrames = 0
+        let failure = matcher.watch(
+            duration: Self.returnLookWindow, keepGoing: { self.shouldKeepWatching },
+            onFrame: { sighting, _ in
+                faceFrames = sighting == .face ? faceFrames + 1 : 0
+                return faceFrames < Self.returnFrames
+            }
+        )
+        if let failure { return reportWatchFailure(failure) }
+        guard shouldKeepWatching else { return .waitingForReturn }
+        if faceFrames >= Self.returnFrames { return nil }
+        waitOut(Self.returnLookPause)
+        return .waitingForReturn
+    }
+
+    private func reportWatchFailure(_ failure: String) -> LockScreenTick {
+        waitOut(Self.returnLookPause)
+        return report(failure)
+    }
+
+    private var shouldKeepWatching: Bool {
+        guard shouldKeepScanning, settings.lockScreenEnabled else { return false }
+        let slept = environment.systemSleepTime() - (stateLock.withLock { lastSystemSleepTime } ?? 0)
+        return slept <= Self.sleepTolerance
+    }
+
     private var shouldKeepScanning: Bool {
         !isStopRequested && !settings.paused && environment.isLocked() == true && environment.displayIsAwake()
     }
 
-    private func waitOutAnimation(_ duration: TimeInterval) {
+    private func waitOut(_ duration: TimeInterval) {
         var waited: TimeInterval = 0
         while waited < duration, shouldKeepScanning {
             environment.sleep(0.25)
             waited += 0.25
         }
+    }
+
+    private func announce(_ event: EngineEvent) {
+        let isNew = stateLock.withLock { () -> Bool in
+            defer { lastAnnounced = event }
+            return lastAnnounced != event
+        }
+        if isNew { onEvent(event) }
     }
 
     private func report(_ problem: String) -> LockScreenTick {

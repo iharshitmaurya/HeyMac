@@ -41,13 +41,39 @@ final class FakeMatcher: FaceMatching {
         onRun?()
         return outcome
     }
+
+    /// Plays `system.camera` at 10 fps on the fake clock.
+    var system: FakeSystem?
+    private(set) var watches: [TimeInterval] = []
+
+    func watch(duration: TimeInterval, keepGoing: () -> Bool,
+               onFrame: (FaceSighting, TimeInterval) -> Bool) -> String? {
+        guard let system else { return "no camera" }
+        watches.append(system.now)
+        let end = system.now + duration
+        while system.now < end, keepGoing() {
+            system.now += 0.1
+            switch system.camera(system.now) {
+            case .unavailable: return "camera unavailable"
+            case .noFrame: continue
+            case .frame(let sighting): if !onFrame(sighting, system.now) { return nil }
+            }
+        }
+        return nil
+    }
 }
 
 /// Mutable stand-in for the machine's lock/display/permission state.
 final class FakeSystem {
     var locked: Bool? = true
     var displayAwake = true
+    var systemSleepTime: TimeInterval = 0
     var accessibilityTrusted = true
+    /// Fake uptime, advanced by sleeps and camera frames.
+    var now: TimeInterval = 0
+    enum CameraState { case frame(FaceSighting), noFrame, unavailable }
+    var camera: (TimeInterval) -> CameraState = { _ in .frame(.face) }
+    private(set) var passwordLoads = 0
     var password = "hunter2"
     var passwordError: Error?
     private(set) var slept: [TimeInterval] = []
@@ -56,13 +82,18 @@ final class FakeSystem {
         LockScreenEnvironment(
             isLocked: { self.locked },
             displayIsAwake: { self.displayAwake },
+            systemSleepTime: { self.systemSleepTime },
             accessibilityTrusted: { self.accessibilityTrusted },
             loadPassword: {
+                self.passwordLoads += 1
                 if let error = self.passwordError { throw error }
                 return self.password
             },
             wakeDisplay: {},
-            sleep: { self.slept.append($0) }
+            sleep: {
+                self.slept.append($0)
+                self.now += $0
+            }
         )
     }
 }
@@ -87,4 +118,5 @@ final class FakeTypist: PasswordTyping {
 final class EventRecorder {
     private(set) var events: [EngineEvent] = []
     func record(_ event: EngineEvent) { events.append(event) }
+    func clear() { events = [] }
 }
