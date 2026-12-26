@@ -8,32 +8,85 @@ import SwiftUI
 enum NotchPanelStyle {
     /// Flush with the top edge, with concave ears blending into the menu bar.
     case notch
-    /// A floating capsule for Macs without a notch.
+    /// Grows out of a Dynamic Island: a hardware capsule that floats just below the top edge.
+    case island
+    /// A floating capsule for Macs without a cutout.
     case pill
 }
 
-/// What the current display looks like: the notch's real size, or a stand-in capsule.
-struct NotchGeometry {
+/// What the current display looks like: the cutout's real size, or a stand-in capsule.
+struct NotchGeometry: Equatable {
+    let style: NotchPanelStyle
     let closedSize: CGSize
-    let isPhysicalNotch: Bool
+    /// Dynamic Island only: how far its top sits below the screen's top edge.
+    var topGap: CGFloat = 0
+    /// Dynamic Island only: how far its centre is from the screen's.
+    var centerOffset: CGFloat = 0
 
-    var style: NotchPanelStyle { isPhysicalNotch ? .notch : .pill }
+    static let pill = NotchGeometry(style: .pill, closedSize: IslandMetrics.pillClosedSize)
 
     /// The cutout's width is whatever the two menu-bar halves leave over. Right after wake that
     /// subtraction can come out implausibly small, so it is floored.
     private static let widthFloor: CGFloat = 200
+    /// Notches span over 10% of the display's width and Dynamic Islands about 4%, at any resolution setting.
+    private static let islandMaxWidthFraction: CGFloat = 0.07
+    /// Used when only the menu-bar strip can be measured, which says nothing about the gap above the island.
+    private static let islandFallbackTopGap: CGFloat = 8
 
-    static func measure(_ screen: NSScreen) -> NotchGeometry {
-        let cutoutHeight = screen.safeAreaInsets.top
-        guard cutoutHeight > 0 else {
-            return NotchGeometry(closedSize: IslandMetrics.pillClosedSize, isPhysicalNotch: false)
-        }
-        let menuBarHalves = (screen.auxiliaryTopLeftArea?.width ?? 0) + (screen.auxiliaryTopRightArea?.width ?? 0)
-        let width = max(screen.frame.width - menuBarHalves, widthFloor)
-        return NotchGeometry(closedSize: CGSize(width: width, height: cutoutHeight), isPhysicalNotch: true)
+    /// The plain values a measurement is made from.
+    struct Reading {
+        var screenSize: CGSize
+        var topInset: CGFloat
+        /// Widths of the menu-bar areas beside the cutout; nil if AppKit doesn't report them.
+        var leftArea: CGFloat?
+        var rightArea: CGFloat?
+        var bezel: DisplayBezel
     }
 
-    /// Prefer a display that has a notch; otherwise the main one.
+    /// `lastGood` is an earlier trusted measurement of the same display. It stands in when this reading
+    /// is one of the bad ones after wake, so a notch can't pass for an island or the other way round.
+    /// `isTrusted` says whether the result may be used as `lastGood` later.
+    static func measure(_ reading: Reading, lastGood: NotchGeometry? = nil) -> (geometry: NotchGeometry, isTrusted: Bool) {
+        let screenWidth = reading.screenSize.width
+        guard reading.topInset > 0 else { return (.pill, false) }
+
+        if case .island(let rect) = reading.bezel {
+            return (NotchGeometry(style: .island, closedSize: rect.size, topGap: rect.minY,
+                                  centerOffset: rect.midX - screenWidth / 2), true)
+        }
+
+        let gap = screenWidth - (reading.leftArea ?? 0) - (reading.rightArea ?? 0)
+        let notch = NotchGeometry(style: .notch, closedSize: CGSize(width: max(gap, widthFloor), height: reading.topInset))
+        let hasBothAreas = reading.leftArea != nil && reading.rightArea != nil
+        if hasBothAreas, gap > screenWidth * islandMaxWidthFraction { return (notch, true) }
+        if let lastGood { return (lastGood, true) }
+
+        // Narrow but still wider than tall: a capsule, unless the bezel already ruled that out.
+        let islandHeight = reading.topInset - islandFallbackTopGap
+        if hasBothAreas, reading.bezel == .unavailable, islandHeight > 0, gap >= islandHeight {
+            let center = (reading.leftArea ?? 0) + gap / 2
+            return (NotchGeometry(style: .island, closedSize: CGSize(width: gap, height: islandHeight),
+                                  topGap: islandFallbackTopGap, centerOffset: center - screenWidth / 2), true)
+        }
+        return (notch, false)
+    }
+
+    /// Trusted measurements by display. Changing the resolution changes the key, since every size scales with it.
+    @MainActor private static var lastGood: [String: NotchGeometry] = [:]
+
+    @MainActor
+    static func measure(_ screen: NSScreen) -> NotchGeometry {
+        let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
+        let key = "\(number?.uint32Value ?? 0) \(screen.frame.size)"
+        let reading = Reading(screenSize: screen.frame.size, topInset: screen.safeAreaInsets.top,
+                              leftArea: screen.auxiliaryTopLeftArea?.width, rightArea: screen.auxiliaryTopRightArea?.width,
+                              bezel: DisplayBezel.read(screen))
+        let result = measure(reading, lastGood: lastGood[key])
+        if result.isTrusted { lastGood[key] = result.geometry }
+        return result.geometry
+    }
+
+    /// Prefer a display that has a cutout; otherwise the main one.
     @MainActor
     static var preferredScreen: NSScreen? {
         NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.main
@@ -41,10 +94,7 @@ struct NotchGeometry {
 
     @MainActor
     static var current: NotchGeometry {
-        guard let screen = preferredScreen else {
-            return NotchGeometry(closedSize: IslandMetrics.pillClosedSize, isPhysicalNotch: false)
-        }
-        return measure(screen)
+        preferredScreen.map { measure($0) } ?? .pill
     }
 }
 
@@ -84,7 +134,33 @@ enum IslandMetrics {
     static let compactClipWidth: CGFloat = 34
     static let compactNotchClipWidth: CGFloat = 40
     static let compactClipInset: CGFloat = 8
+    static let compactClipTrailing: CGFloat = 4
     static let compactNotchClipInset: CGFloat = 11
+
+    // Dynamic Island. Its size is measured, so everything here is relative to it.
+    /// Full size: the clip is as wide as the island and sits below it, with this much black around it.
+    static let islandSidePadding: CGFloat = 16
+    static let islandClipGap: CGFloat = 2
+    static let islandBottomPadding: CGFloat = 12
+    static let islandOpenCornerRadius: CGFloat = 28
+    /// Compact: each flank is a square as tall as the island, so its content is centred in the capsule's round end.
+    static let islandLockSize: CGFloat = 13
+    static let islandClipInset: CGFloat = 5
+
+    static func islandPadding(closedSize: CGSize) -> EdgeInsets {
+        EdgeInsets(top: closedSize.height + islandClipGap, leading: islandSidePadding,
+                   bottom: islandBottomPadding, trailing: islandSidePadding)
+    }
+
+    static func islandOpenSize(closedSize: CGSize) -> CGSize {
+        let padding = islandPadding(closedSize: closedSize)
+        return CGSize(width: closedSize.width + padding.leading + padding.trailing,
+                      height: closedSize.width + padding.top + padding.bottom) // the clip is square
+    }
+
+    static func islandCompactSize(closedSize: CGSize) -> CGSize {
+        CGSize(width: closedSize.width + closedSize.height * 2, height: closedSize.height)
+    }
 
     static let pillTopGap: CGFloat = 3
     /// Parked pill sits this far above the screen so its shadow stays hidden too.

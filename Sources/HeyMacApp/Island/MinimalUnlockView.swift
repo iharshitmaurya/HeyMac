@@ -1,6 +1,6 @@
 //  The compact island's content: a lock glyph on the leading side, the scan clip on the
-//  trailing side, and open space between them. On a notch that space is the cutout, so
-//  nothing is drawn there.
+//  trailing side, and open space between them. On a notch or Dynamic Island that
+//  space is the cutout, so nothing is drawn there.
 
 import SwiftUI
 
@@ -12,6 +12,7 @@ struct MinimalUnlockView: View {
     let glyphSize: CGFloat
     let clipWidth: CGFloat
     let clipInset: CGFloat
+    let clipTrailing: CGFloat
     /// Applied to the clip only, so the lock glyph stays still while the clip breathes.
     let pulseScale: CGFloat
     let pulseOpacity: Double
@@ -41,7 +42,7 @@ struct MinimalUnlockView: View {
             .frame(width: clipWidth)
             .scaleEffect(pulseScale)
             .opacity(pulseOpacity)
-            .padding(.trailing, 4)
+            .padding(.trailing, clipTrailing)
     }
 }
 
