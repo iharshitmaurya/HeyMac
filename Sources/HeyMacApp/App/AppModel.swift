@@ -208,6 +208,8 @@ final class AppModel {
         case .lockScreenProblem(let reason):
             lastEvent = reason
             activityStore.recordEvent(lastEvent)
+        case .lockScreenWaitingForDeparture, .lockScreenArmed:
+            break
         }
         NotchOverlayController.shared.handle(event)
     }

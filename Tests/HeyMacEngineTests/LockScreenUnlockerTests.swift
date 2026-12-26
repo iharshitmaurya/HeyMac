@@ -6,10 +6,20 @@ import HeyMacCore
 private func makeUnlocker(
     system: FakeSystem, matcher: FakeMatcher, typist: PasswordTyping, settings: EngineSettings, recorder: EventRecorder
 ) -> LockScreenUnlocker {
-    LockScreenUnlocker(
+    matcher.system = system
+    return LockScreenUnlocker(
         matcher: matcher, typist: typist, settings: settings,
         environment: system.environment(), onEvent: { recorder.record($0) }
     )
+}
+
+/// Sleeps and wakes the display, so the next tick scans right away.
+private func arm(_ unlocker: LockScreenUnlocker, _ system: FakeSystem, _ recorder: EventRecorder = EventRecorder()) {
+    system.displayAwake = false
+    #expect(unlocker.tick() == .displayAsleep)
+    system.displayAwake = true
+    #expect(recorder.events.allSatisfy { $0 == .lockScreenArmed })
+    recorder.clear()
 }
 
 @Test func typesThePasswordWhenTheFaceMatches() {
@@ -20,6 +30,7 @@ private func makeUnlocker(
     let settings = makeTestSettings { $0.lockScreenEnabled = true }
     let recorder = EventRecorder()
     let unlocker = makeUnlocker(system: system, matcher: matcher, typist: typist, settings: settings, recorder: recorder)
+    arm(unlocker, system, recorder)
 
     #expect(unlocker.tick() == .unlocked)
     #expect(typist.typed == ["hunter2"])
@@ -35,6 +46,7 @@ private func makeUnlocker(
     let settings = makeTestSettings { $0.lockScreenEnabled = true }
     let recorder = EventRecorder()
     let unlocker = makeUnlocker(system: system, matcher: matcher, typist: typist, settings: settings, recorder: recorder)
+    arm(unlocker, system, recorder)
 
     #expect(unlocker.tick() == .passwordRejected)
     #expect(settings.lockScreenNeedsPassword == true)
@@ -115,6 +127,7 @@ private struct ThrowingTypist: PasswordTyping {
     let settings = makeTestSettings { $0.lockScreenEnabled = true }
     let recorder = EventRecorder()
     let unlocker = makeUnlocker(system: system, matcher: matcher, typist: FakeTypist(system: system, unlocks: true), settings: settings, recorder: recorder)
+    arm(unlocker, system, recorder)
 
     #expect(unlocker.tick() == .noMatch)
     #expect(recorder.events == [.lockScreenScanning, .lockScreenNoFace(details: matcher.outcome.debugSummary)])
@@ -128,6 +141,7 @@ private struct ThrowingTypist: PasswordTyping {
     let settings = makeTestSettings { $0.lockScreenEnabled = true }
     let recorder = EventRecorder()
     let unlocker = makeUnlocker(system: system, matcher: matcher, typist: FakeTypist(system: system, unlocks: true), settings: settings, recorder: recorder)
+    arm(unlocker, system, recorder)
 
     #expect(unlocker.tick() == .noMatch)
     #expect(recorder.events == [.lockScreenScanning, .lockScreenNoMatch(details: matcher.outcome.debugSummary)])
@@ -140,6 +154,7 @@ private struct ThrowingTypist: PasswordTyping {
     let settings = makeTestSettings { $0.lockScreenEnabled = true }
     let recorder = EventRecorder()
     let unlocker = makeUnlocker(system: system, matcher: matcher, typist: FakeTypist(system: system, unlocks: true), settings: settings, recorder: recorder)
+    arm(unlocker, system, recorder)
 
     #expect(unlocker.tick() == .noMatch)
     #expect(unlocker.tick() == .noMatch)
@@ -149,6 +164,8 @@ private struct ThrowingTypist: PasswordTyping {
     system.locked = false
     #expect(unlocker.tick() == .notLocked)
     system.locked = true
+    recorder.clear()
+    arm(unlocker, system, recorder)
     #expect(unlocker.tick() == .noMatch)
     #expect(matcher.callCount == 3)
 }
@@ -160,6 +177,7 @@ private struct ThrowingTypist: PasswordTyping {
     let settings = makeTestSettings { $0.lockScreenEnabled = true }
     let recorder = EventRecorder()
     let unlocker = makeUnlocker(system: system, matcher: matcher, typist: FakeTypist(system: system, unlocks: true), settings: settings, recorder: recorder)
+    arm(unlocker, system, recorder)
 
     #expect(unlocker.tick() == .noMatch)
     #expect(recorder.events == [.lockScreenScanning, .lockScreenScanEnded])
@@ -172,6 +190,7 @@ private struct ThrowingTypist: PasswordTyping {
     let settings = makeTestSettings { $0.lockScreenEnabled = true }
     let recorder = EventRecorder()
     let unlocker = makeUnlocker(system: system, matcher: matcher, typist: FakeTypist(system: system, unlocks: true), settings: settings, recorder: recorder)
+    arm(unlocker, system, recorder)
 
     #expect(unlocker.tick() == .unlocked)
     #expect(!recorder.events.contains(.lockScreenScanEnded))
@@ -184,6 +203,7 @@ private struct ThrowingTypist: PasswordTyping {
     let settings = makeTestSettings { $0.lockScreenEnabled = true }
     let recorder = EventRecorder()
     let unlocker = makeUnlocker(system: system, matcher: matcher, typist: ThrowingTypist(), settings: settings, recorder: recorder)
+    arm(unlocker, system, recorder)
 
     guard case .typingFailed = unlocker.tick() else { Issue.record("expected .typingFailed"); return }
     #expect(recorder.events == [.lockScreenScanning, .lockScreenScanEnded])

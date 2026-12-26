@@ -24,7 +24,7 @@ Apple Silicon and Intel (beta) · macOS 14 or later · [Install with Homebrew](#
 
 | | How it works |
 | --- | --- |
-| **Lock Screen** | Wake your Mac and look at the camera. An animation near the notch shows when Hey Mac is scanning and whether it recognized you. |
+| **Lock Screen** | Wake your Mac, or come back to it, and look at the camera. After you lock it, Hey Mac waits until you’ve left the camera’s view before it will unlock again. An animation near the notch shows when Hey Mac is scanning and whether it recognized you. |
 | **App Lock** | Choose apps like Messages, Notes, or Mail. When you open a locked app, Hey Mac blurs it until you authenticate with your face, Touch ID, or your Mac password. |
 
 Use either feature on its own or turn on both. For App Lock, you can blur just the selected app or the whole screen. Set each app to lock again when you switch away or after a delay.
@@ -52,7 +52,7 @@ brew install --cask iharshitmaurya/tap/heymac
 2. Allow camera access, enroll your face, and complete the recognition test.
 3. For **Lock Screen**, grant Accessibility access and save your Mac login password. For **App Lock**, pick the apps you want to protect.
 
-To try Lock Screen, press **Control + Command + Q** to lock your Mac, then look at the camera. You can pause recognition or change settings from the Hey Mac menu bar icon.
+To try Lock Screen, press **Control + Command + Q** to lock your Mac, move out of the camera’s view for a few seconds, then look at the camera. You can pause recognition or change settings from the Hey Mac menu bar icon.
 
 ## What stays on your Mac
 
