@@ -190,6 +190,7 @@
 "Password saved" = "Пароль сохранён";
 "Password saved." = "Пароль сохранён.";
 "Password unchanged. Authenticate to save it." = "Пароль не изменён. Аутентифицируйтесь, чтобы сохранить его.";
+"That isn’t your Mac login password. Check it and try again." = "Это не пароль для входа в ваш Mac. Проверьте его и попробуйте снова.";
 "Pause face recognition" = "Пауза распознавания";
 "Paused" = "На паузе";
 "Permission denied" = "Доступ запрещён";

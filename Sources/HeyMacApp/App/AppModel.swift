@@ -375,6 +375,9 @@ final class AppModel {
     func saveLoginPassword(_ password: String) async -> String? {
         guard await authorizeChange(L10n.text("Save your Mac login password in Hey Mac")) else { return L10n.text("Password unchanged. Authenticate to save it.") }
         guard let runtime else { return L10n.text("Face models are not loaded") }
+        // Off the main thread: a managed account's server can be slow to answer.
+        let check = await Task.detached { LocalPasswordChecker.check(password) }.value
+        guard check != .wrong else { return L10n.text("That isn’t your Mac login password. Check it and try again.") }
         do {
             try runtime.saveLoginPassword(password)
             settings.lockScreenNeedsPassword = false

@@ -106,7 +106,7 @@ private func makeUnlocker(
 
 private struct ThrowingTypist: PasswordTyping {
     struct Failure: Error {}
-    func typeAndReturn(_ text: String) throws { throw Failure() }
+    func typeAndReturn(_ text: String, canContinue: () -> Bool) throws { throw Failure() }
 }
 
 @Test func aScanWithNoFaceClosesQuietly() {

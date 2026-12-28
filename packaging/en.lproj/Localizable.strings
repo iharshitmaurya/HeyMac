@@ -190,6 +190,7 @@
 "Password saved" = "Password saved";
 "Password saved." = "Password saved.";
 "Password unchanged. Authenticate to save it." = "Password unchanged. Authenticate to save it.";
+"That isn’t your Mac login password. Check it and try again." = "That isn’t your Mac login password. Check it and try again.";
 "Pause face recognition" = "Pause face recognition";
 "Paused" = "Paused";
 "Permission denied" = "Permission denied";

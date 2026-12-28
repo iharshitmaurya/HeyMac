@@ -15,8 +15,13 @@ final class FakeLockChecker: LockStateChecking {
 final class FakeTypist: PasswordTyping {
     var typedText: String?
     var shouldThrow: Error?
-    func typeAndReturn(_ text: String) throws {
+    private(set) var keysTyped = 0
+    func typeAndReturn(_ text: String, canContinue: () -> Bool) throws {
         if let error = shouldThrow { throw error }
+        for _ in text {
+            guard canContinue() else { return }
+            keysTyped += 1
+        }
         typedText = text
     }
 }
@@ -65,6 +70,16 @@ final class FakeTypist: PasswordTyping {
     #expect(throws: ScreensaverWatcherError.lockStateUnknown) {
         try watcher.attemptUnlock(password: "hunter2")
     }
+    #expect(typist.typedText == nil)
+}
+
+@Test(arguments: [false, nil] as [Bool?]) func anUnlockWhileTypingStopsTheRest(state: Bool?) throws {
+    // Locked for both checks and the first two keys, then unlocked (say, by Touch ID).
+    let lockChecker = FakeLockChecker(responses: [true, true, true, true, state])
+    let typist = FakeTypist()
+    try ScreensaverWatcher(lockChecker: lockChecker, typist: typist).attemptUnlock(password: "hunter2")
+
+    #expect(typist.keysTyped == 2)
     #expect(typist.typedText == nil)
 }
 

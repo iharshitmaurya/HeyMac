@@ -9,17 +9,22 @@ public struct LockScreenEnvironment {
     public var displayIsAwake: () -> Bool
     public var accessibilityTrusted: () -> Bool
     public var loadPassword: () throws -> String
+    public var checkPassword: (String) -> PasswordCheck
+    public var secondsSinceKeyPress: () -> TimeInterval
     public var wakeDisplay: () -> Void
     public var sleep: (TimeInterval) -> Void
 
     public init(
         isLocked: @escaping () -> Bool?, displayIsAwake: @escaping () -> Bool, accessibilityTrusted: @escaping () -> Bool,
-        loadPassword: @escaping () throws -> String, wakeDisplay: @escaping () -> Void, sleep: @escaping (TimeInterval) -> Void
+        loadPassword: @escaping () throws -> String, checkPassword: @escaping (String) -> PasswordCheck,
+        secondsSinceKeyPress: @escaping () -> TimeInterval, wakeDisplay: @escaping () -> Void, sleep: @escaping (TimeInterval) -> Void
     ) {
         self.isLocked = isLocked
         self.displayIsAwake = displayIsAwake
         self.accessibilityTrusted = accessibilityTrusted
         self.loadPassword = loadPassword
+        self.checkPassword = checkPassword
+        self.secondsSinceKeyPress = secondsSinceKeyPress
         self.wakeDisplay = wakeDisplay
         self.sleep = sleep
     }
@@ -35,6 +40,9 @@ public struct LockScreenEnvironment {
                 }
                 return text
             },
+            checkPassword: LocalPasswordChecker.check,
+            // Says when a key went down, never which one.
+            secondsSinceKeyPress: { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: .keyDown) },
             wakeDisplay: {
                 let task = Process()
                 task.executableURL = URL(fileURLWithPath: "/usr/bin/caffeinate")
@@ -52,16 +60,20 @@ public enum LockScreenTick: Equatable {
     case blocked(String)
     case displayAsleep
     case noMatch
+    case userTyping
     case typingFailed(String)
     case unlocked
     case passwordRejected
+    /// Still locked, but nothing shows the stored password is wrong.
+    case unlockFailed
     case retriesExhausted
 }
 
 /// While the screen is locked and the display is on, looks for the enrolled face and
-/// types the stored password — at most once per lock episode. If the screen is still
-/// locked afterwards the password is treated as wrong and auto-typing stops until the
-/// user saves it again, so a stale password can't lock the account out.
+/// types the stored password. If the screen is still locked afterwards, macOS is asked once
+/// whether that password is right. If it is, one more scan and attempt is allowed; if it isn't,
+/// auto-typing stops until the user saves it again, so a stale password can't lock the account
+/// out. If macOS can't say, there is no retry, and a second such lock counts as wrong.
 public final class LockScreenUnlocker: @unchecked Sendable {
     static let unlockConfirmationDelay: TimeInterval = 5
     static let unlockPollInterval: TimeInterval = 0.15
@@ -70,6 +82,11 @@ public final class LockScreenUnlocker: @unchecked Sendable {
     static let noFaceCooldown: TimeInterval = 1
     static let scanWindow: TimeInterval = 6
     static let maxScansPerEpisode = 2
+    /// Keys the user presses would mix with the typed password, so wait for a pause this long...
+    static let keyboardQuiet: TimeInterval = 1
+    /// ...but not past this: by then the match is too old to act on.
+    static let keyboardWait: TimeInterval = 5
+    static let maxUnexplainedFailures = 2
 
     private let matcher: FaceMatching
     private let typist: PasswordTyping
@@ -80,6 +97,9 @@ public final class LockScreenUnlocker: @unchecked Sendable {
     private var running = false
     private var stopRequested = false
     private var attemptedThisEpisode = false
+    private var retriedThisEpisode = false
+    /// Locks in a row where typing failed and macOS couldn't check the password.
+    private var unexplainedFailures = 0
     private var scansThisEpisode = 0
     private var lastReportedProblem: String?
 
@@ -122,6 +142,7 @@ public final class LockScreenUnlocker: @unchecked Sendable {
         guard environment.isLocked() == true else {
             stateLock.withLock {
                 attemptedThisEpisode = false
+                retriedThisEpisode = false
                 scansThisEpisode = 0
                 lastReportedProblem = nil
             }
@@ -168,6 +189,11 @@ public final class LockScreenUnlocker: @unchecked Sendable {
             return .noMatch
         }
 
+        guard waitForQuietKeyboard() else {
+            onEvent(.lockScreenScanEnded)
+            return .userTyping
+        }
+
         stateLock.withLock { attemptedThisEpisode = true }
         let watcher = ScreensaverWatcher(
             lockChecker: ClosureLockChecker(check: environment.isLocked), typist: typist, wakeDisplay: environment.wakeDisplay
@@ -187,13 +213,55 @@ public final class LockScreenUnlocker: @unchecked Sendable {
             environment.sleep(Self.unlockPollInterval)
             elapsed += Self.unlockPollInterval
             if environment.isLocked() == false {
+                stateLock.withLock { unexplainedFailures = 0 }
                 onEvent(.lockScreenUnlocked(summary: outcome.summary))
                 return .unlocked
             }
         }
+        return handleFailedUnlock(password)
+    }
+
+    private func handleFailedUnlock(_ password: String) -> LockScreenTick {
+        let check = environment.checkPassword(password)
+        let isWrong = stateLock.withLock { () -> Bool in
+            switch check {
+            case .wrong:
+                return true
+            case .correct:
+                unexplainedFailures = 0
+                if !retriedThisEpisode {
+                    // Go through another scan rather than retyping: the face may have left by now.
+                    retriedThisEpisode = true
+                    attemptedThisEpisode = false
+                    scansThisEpisode = min(scansThisEpisode, Self.maxScansPerEpisode - 1)
+                }
+                return false
+            case .unknown:
+                unexplainedFailures += 1
+                return unexplainedFailures >= Self.maxUnexplainedFailures
+            }
+        }
+        guard isWrong else {
+            onEvent(.lockScreenScanEnded)
+            _ = report(check == .correct ? "the Mac stayed locked, but the saved password is correct"
+                                         : "the Mac stayed locked, and macOS couldn't check the saved password")
+            return .unlockFailed
+        }
+        stateLock.withLock { unexplainedFailures = 0 }
         settings.lockScreenNeedsPassword = true
         onEvent(.lockScreenPasswordRejected)
         return .passwordRejected
+    }
+
+    /// False if the user kept typing, or the screen was unlocked or put to sleep meanwhile.
+    private func waitForQuietKeyboard() -> Bool {
+        var waited: TimeInterval = 0
+        while environment.secondsSinceKeyPress() < Self.keyboardQuiet {
+            guard waited < Self.keyboardWait, shouldKeepScanning else { return false }
+            environment.sleep(Self.unlockPollInterval)
+            waited += Self.unlockPollInterval
+        }
+        return shouldKeepScanning
     }
 
     private var shouldKeepScanning: Bool {

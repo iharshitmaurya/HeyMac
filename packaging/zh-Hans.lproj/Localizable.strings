@@ -187,6 +187,7 @@
 "Password saved" = "密码已保存";
 "Password saved." = "密码已保存。";
 "Password unchanged. Authenticate to save it." = "密码未更改。请验证身份后再保存。";
+"That isn’t your Mac login password. Check it and try again." = "这不是你的 Mac 登录密码。请检查后重试。";
 "Pause face recognition" = "暂停人脸识别";
 "Paused" = "已暂停";
 "Permission denied" = "权限被拒绝";

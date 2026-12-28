@@ -5,7 +5,9 @@ public protocol LockStateChecking {
 }
 
 public protocol PasswordTyping {
-    func typeAndReturn(_ text: String) throws
+    /// Replaces whatever is in the password field with `text`, then presses Return.
+    /// `canContinue` is asked before every key; once it says no, nothing more is typed.
+    func typeAndReturn(_ text: String, canContinue: () -> Bool) throws
 }
 
 public enum ScreensaverWatcherError: Error, Equatable {
@@ -27,7 +29,8 @@ public final class ScreensaverWatcher {
     /// The caller must only invoke this after already confirming a live face match.
     /// This method's sole responsibility is the safety-critical re-check: the screen
     /// must be confirmed locked immediately before typing, both before and after
-    /// waking the display, since the lock state can change at any point.
+    /// waking the display, since the lock state can change at any point. The typist asks
+    /// again before each key, so an unlock partway through stops the rest.
     public func attemptUnlock(password: String) throws {
         switch lockChecker.isLocked() {
         case .some(true):
@@ -49,6 +52,6 @@ public final class ScreensaverWatcher {
             throw ScreensaverWatcherError.lockStateUnknown
         }
 
-        try typist.typeAndReturn(password)
+        try typist.typeAndReturn(password) { lockChecker.isLocked() == true }
     }
 }

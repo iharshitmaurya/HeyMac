@@ -50,6 +50,10 @@ final class FakeSystem {
     var accessibilityTrusted = true
     var password = "hunter2"
     var passwordError: Error?
+    var passwordCheck = PasswordCheck.wrong
+    private(set) var checkCount = 0
+    var secondsSinceKeyPress: TimeInterval = 60
+    var onSleep: (() -> Void)?
     private(set) var slept: [TimeInterval] = []
 
     func environment() -> LockScreenEnvironment {
@@ -61,8 +65,16 @@ final class FakeSystem {
                 if let error = self.passwordError { throw error }
                 return self.password
             },
+            checkPassword: { _ in
+                self.checkCount += 1
+                return self.passwordCheck
+            },
+            secondsSinceKeyPress: { self.secondsSinceKeyPress },
             wakeDisplay: {},
-            sleep: { self.slept.append($0) }
+            sleep: {
+                self.slept.append($0)
+                self.onSleep?()
+            }
         )
     }
 }
@@ -78,7 +90,7 @@ final class FakeTypist: PasswordTyping {
         self.unlocks = unlocks
     }
 
-    func typeAndReturn(_ text: String) throws {
+    func typeAndReturn(_ text: String, canContinue: () -> Bool) throws {
         typed.append(text)
         if unlocks { system.locked = false }
     }
