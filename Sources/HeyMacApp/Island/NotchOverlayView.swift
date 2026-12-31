@@ -1,6 +1,6 @@
-//  The island itself: a black outline that grows out of the notch, or slides down as a
-//  pill on Macs without one. It only reads the controller; every animated flag is flipped
-//  there inside `withAnimation`, so this view keeps no state.
+//  The island itself: a black outline that grows out of the notch or Dynamic Island, or
+//  slides down as a pill on Macs with neither. It only reads the controller; every animated
+//  flag is flipped there inside `withAnimation`, so this view keeps no state.
 
 import SwiftUI
 
@@ -28,21 +28,28 @@ struct NotchOverlayView: View {
                            topRadius: onNotch ? IslandMetrics.closedTopRadius : closedCap,
                            bottomRadius: onNotch ? IslandMetrics.closedBottomRadius : closedCap)
         }
-        switch (isCompact, onNotch) {
-        case (true, true):
+        switch (isCompact, style) {
+        case (true, .notch):
             return Outline(size: CGSize(width: closedSize.width + IslandMetrics.compactFlank * 2,
                                         height: closedSize.height + IslandMetrics.compactHeightBump),
                            topRadius: IslandMetrics.compactTopRadius,
                            bottomRadius: IslandMetrics.compactBottomRadius)
-        case (true, false):
+        case (true, .island):
+            let size = IslandMetrics.islandCompactSize(closedSize: closedSize)
+            return Outline(size: size, topRadius: size.height / 2, bottomRadius: size.height / 2)
+        case (true, .pill):
             // A true capsule as it stretches: the radius follows the animating height.
             let size = IslandMetrics.compactPillSize
             return Outline(size: size, topRadius: size.height / 2, bottomRadius: size.height / 2)
-        case (false, true):
+        case (false, .notch):
             return Outline(size: IslandMetrics.notchOpenSize,
                            topRadius: IslandMetrics.openTopRadius,
                            bottomRadius: IslandMetrics.openBottomRadius)
-        case (false, false):
+        case (false, .island):
+            return Outline(size: IslandMetrics.islandOpenSize(closedSize: closedSize),
+                           topRadius: IslandMetrics.islandOpenCornerRadius,
+                           bottomRadius: IslandMetrics.islandOpenCornerRadius)
+        case (false, .pill):
             return Outline(size: IslandMetrics.pillOpenSize,
                            topRadius: IslandMetrics.pillOpenCornerRadius,
                            bottomRadius: IslandMetrics.pillOpenCornerRadius)
@@ -57,9 +64,12 @@ struct NotchOverlayView: View {
 
     /// The window is top-aligned, so sliding is just where the top edge sits.
     private var verticalOffset: CGFloat {
-        guard style == .pill else { return 0 }
-        return controller.isPositioned ? IslandMetrics.pillTopGap
-                                       : -(closedSize.height + IslandMetrics.pillOffscreenSlack)
+        switch style {
+        case .notch: return 0
+        case .island: return controller.geometry.topGap
+        case .pill: return controller.isPositioned ? IslandMetrics.pillTopGap
+                                                   : -(closedSize.height + IslandMetrics.pillOffscreenSlack)
+        }
     }
 
     private var pulse: (scale: CGFloat, opacity: Double) {
@@ -67,22 +77,64 @@ struct NotchOverlayView: View {
         return (IslandMotion.pulseScale, IslandMotion.pulseOpacity)
     }
 
+    private struct CompactLayout {
+        var sideInset: CGFloat
+        var glyphSize: CGFloat
+        var clipWidth: CGFloat
+        var clipInset: CGFloat
+        var clipTrailing: CGFloat
+    }
+
+    private func compactLayout(topRadius: CGFloat) -> CompactLayout {
+        switch style {
+        case .notch:
+            // The ear takes `topRadius` of the margin before any real black starts.
+            return CompactLayout(sideInset: IslandMetrics.compactEdgeInset + topRadius,
+                                 glyphSize: IslandMetrics.compactNotchLockSize,
+                                 clipWidth: IslandMetrics.compactNotchClipWidth,
+                                 clipInset: IslandMetrics.compactNotchClipInset,
+                                 clipTrailing: IslandMetrics.compactClipTrailing)
+        case .island:
+            // Each side fills its flank exactly, so neither reaches under the cutout.
+            return CompactLayout(sideInset: 0,
+                                 glyphSize: IslandMetrics.islandLockSize,
+                                 clipWidth: closedSize.height,
+                                 clipInset: IslandMetrics.islandClipInset,
+                                 clipTrailing: 0)
+        case .pill:
+            return CompactLayout(sideInset: IslandMetrics.compactEdgeInset,
+                                 glyphSize: IslandMetrics.compactLockSize,
+                                 clipWidth: IslandMetrics.compactClipWidth,
+                                 clipInset: IslandMetrics.compactClipInset,
+                                 clipTrailing: IslandMetrics.compactClipTrailing)
+        }
+    }
+
+    private var fullPadding: EdgeInsets {
+        switch style {
+        case .notch: return IslandMetrics.notchPadding
+        case .island: return IslandMetrics.islandPadding(closedSize: closedSize)
+        case .pill: return IslandMetrics.pillPadding
+        }
+    }
+
     @ViewBuilder private func content(topRadius: CGFloat) -> some View {
         if isCompact {
+            let layout = compactLayout(topRadius: topRadius)
             MinimalUnlockView(
                 media: controller.media,
                 isUnlocked: controller.isLockOpen,
-                // On a notch the ear takes `topRadius` of the margin before any real black starts.
-                sideInset: IslandMetrics.compactEdgeInset + (onNotch ? topRadius : 0),
-                glyphSize: onNotch ? IslandMetrics.compactNotchLockSize : IslandMetrics.compactLockSize,
-                clipWidth: onNotch ? IslandMetrics.compactNotchClipWidth : IslandMetrics.compactClipWidth,
-                clipInset: onNotch ? IslandMetrics.compactNotchClipInset : IslandMetrics.compactClipInset,
+                sideInset: layout.sideInset,
+                glyphSize: layout.glyphSize,
+                clipWidth: layout.clipWidth,
+                clipInset: layout.clipInset,
+                clipTrailing: layout.clipTrailing,
                 pulseScale: pulse.scale,
                 pulseOpacity: pulse.opacity
             )
         } else {
             ScanAnimationView(media: controller.media)
-                .padding(onNotch ? IslandMetrics.notchPadding : IslandMetrics.pillPadding)
+                .padding(fullPadding)
                 .scaleEffect(pulse.scale)
                 .opacity(pulse.opacity)
         }
@@ -99,7 +151,7 @@ struct NotchOverlayView: View {
             .frame(width: frame.width, height: frame.height)
             .background(Color.black)
             .clipShape(NotchShape(topRadius: target.topRadius, bottomRadius: target.bottomRadius, style: style))
-            // Only while expanded; otherwise a faint halo shows around the real notch.
+            // Only while expanded; otherwise a faint halo shows around the real cutout.
             .shadow(color: .black.opacity(isExpanded ? 0.3 : 0), radius: 9)
             .offset(y: verticalOffset)
             // Reduce Motion: swap the springs and slides for a short fade.
